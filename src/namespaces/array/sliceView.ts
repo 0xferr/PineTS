@@ -4,10 +4,19 @@ import { assertCollectionSize, preflightCollectionGrowth } from '../collectionCa
 
 const MAX_INDEX = 2 ** 32 - 2;
 const parents = new WeakMap<any[], any[]>();
+const targets = new WeakMap<any[], any[]>();
 
 /** A capacity guard around a view retains the same backing-array identity. */
 export function registerSliceAlias(alias: any[], view: any[]): void {
     parents.set(alias, view);
+    const target = targets.get(view);
+    if (target) targets.set(alias, target);
+}
+
+/** Restore a slice view's window length during bar rollback without splicing its backing array. */
+export function restoreSliceLength(array: any[], length: number): void {
+    const target = targets.get(array);
+    if (target) target.length = length;
 }
 
 export function isSliceView(array: any[]): boolean {
@@ -105,5 +114,6 @@ export function createSliceView(parent: any[], start: number, length: number, co
         },
     });
     parents.set(view, parent);
+    targets.set(view, target);
     return view;
 }

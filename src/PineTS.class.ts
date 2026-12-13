@@ -11,6 +11,7 @@ import { toImportResolver } from './imports/Function/FunctionImportResolver.clas
 import type { IImportResolver, ImportResolverFn } from './imports/IImportResolver';
 import type { SourceMode } from './security/SourceMode';
 import { ExecutionBudget } from './security/ExecutionBudget';
+import { snapshotMutableState, restoreMutableState } from './core/mutableStateSnapshot';
 import { PineRuntimeError } from './errors/PineRuntimeError';
 import { compiledArtifactKind } from './transpiler/analysis/VerifiedArtifact';
 import { renderBarAlerts } from './namespaces/alertEvents';
@@ -1167,6 +1168,10 @@ export class PineTS {
         // bar. Null for indicator contexts.
         snapshot.strategy = snapshotStrategyState(context.strategy);
 
+        // Snapshot mutable Pine objects (arrays, maps, matrices, UDT fields) reachable from
+        // non-varip slots so in-place mutations on the forming bar don't survive rollback.
+        snapshot.mutable = snapshotMutableState(context);
+
         // Also snapshot result and data array lengths
         snapshot.resultLength = this._getResultLength(context.result);
         snapshot.dataLength = context.data.close?.data?.length ?? 0;
@@ -1235,6 +1240,8 @@ export class PineTS {
         // indicators). Mutates context.strategy in place — its identity is
         // public API.
         restoreStrategyState(context.strategy, snapshot.strategy);
+
+        restoreMutableState(snapshot.mutable);
     }
 
     /**
